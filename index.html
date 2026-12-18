@@ -13,14 +13,12 @@
     <meta name="apple-mobile-web-app-title" content="Barcode Vault">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Inter Font -->
+    <!-- Inter & JetBrains Mono Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <!-- html5-qrcode library -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -48,7 +46,6 @@
         }
     </script>
     <style>
-        /* Ensure html5-qrcode video fits nicely inside our custom container */
         #reader {
             border: none !important;
             width: 100% !important;
@@ -60,13 +57,11 @@
             border-radius: 1rem;
             transition: transform 0.2s ease-out;
         }
-        /* Hide default html5-qrcode UI elements we replace */
         #reader__dashboard_section_csr,
         #reader__header_message,
         #reader__scan_region > img {
             display: none !important;
         }
-        /* Custom scrollbar for database list */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
@@ -85,12 +80,21 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans antialiased">
 
-    <!-- Top Navigation Header (Dark Slate #0f172a) -->
+    <!-- Top Navigation Header -->
     <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md border-b border-slate-800">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <div class="w-10 h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30">
-                    <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+                    <!-- Inline SVG: Barcode Scan Logo -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+                        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+                        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+                        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                        <path d="M8 7v10"/>
+                        <path d="M12 7v10"/>
+                        <path d="M16 7v10"/>
+                    </svg>
                 </div>
                 <div>
                     <h1 class="text-lg font-bold tracking-tight text-white leading-none">Barcode Vault</h1>
@@ -102,21 +106,29 @@
                 <!-- Install App Button (shown when beforeinstallprompt fires) -->
                 <button id="installAppBtn" type="button"
                     class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-500 text-white text-xs font-semibold hover:bg-indigo-400 active:scale-95 transition shadow-sm">
-                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
                     <span>Install App</span>
                 </button>
 
                 <!-- Sound / Haptic Toggle -->
                 <button id="soundToggleBtn" type="button" title="Toggle beep & vibration feedback"
                     class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition">
-                    <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 text-emerald-400"></i>
+                    <span id="soundIconWrap" class="flex items-center"></span>
                     <span class="hidden sm:inline" id="soundLabel">Sound On</span>
                 </button>
 
                 <!-- Total Saved Badge -->
                 <button id="jumpToDbBtn" type="button"
                     class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 text-indigo-300 border border-slate-700 text-xs font-semibold hover:bg-slate-700 transition">
-                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                        <path d="M3 5v14a9 3 0 0 0 18 0V5"/>
+                        <path d="M3 12a9 3 0 0 0 18 0"/>
+                    </svg>
                     <span id="totalSavedBadge">0</span>
                     <span class="hidden sm:inline">Saved</span>
                 </button>
@@ -131,12 +143,19 @@
         <div class="bg-slate-200/90 p-1.5 rounded-2xl flex items-center gap-1 max-w-md mx-auto shadow-inner">
             <button id="modeSaveBtn" type="button"
                 class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-indigo-700 shadow-sm">
-                <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>
+                    <line x1="12" y1="7" x2="12" y2="13"/>
+                    <line x1="15" y1="10" x2="9" y2="10"/>
+                </svg>
                 <span>Scan &amp; Save</span>
             </button>
             <button id="modeCheckBtn" type="button"
                 class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900">
-                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
                 <span>Check / Verify</span>
             </button>
         </div>
@@ -149,7 +168,6 @@
 
                 <!-- Camera Card -->
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-                    <!-- Card Header -->
                     <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-2.5">
                             <span id="modeDot" class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
@@ -158,7 +176,6 @@
                             </h2>
                         </div>
                         <div class="flex items-center gap-2">
-                            <!-- Auto-save toggle (visible only in Save mode) -->
                             <label id="autoSaveWrapper" class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
                                 <input id="autoSaveToggle" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500">
                                 <span>Auto-save new</span>
@@ -166,16 +183,17 @@
                         </div>
                     </div>
 
-                    <!-- Viewfinder Area -->
                     <div class="p-4 sm:p-5 space-y-4">
                         <div id="scannerContainer" class="relative w-full aspect-[4/3] sm:aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center">
-                            <!-- html5-qrcode target element -->
                             <div id="reader" class="w-full h-full"></div>
 
                             <!-- Idle / Placeholder Overlay -->
                             <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-900 text-slate-200 z-10">
                                 <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-3 text-indigo-400">
-                                    <i data-lucide="camera" class="w-8 h-8"></i>
+                                    <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                                        <circle cx="12" cy="13" r="3"/>
+                                    </svg>
                                 </div>
                                 <p class="font-semibold text-white text-base">Camera is paused</p>
                                 <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-xs">
@@ -185,31 +203,37 @@
 
                             <!-- Active Laser & Framing Overlay -->
                             <div id="scannerOverlay" class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-                                <!-- Corner brackets -->
                                 <div class="relative w-[78%] h-[58%] max-w-sm">
                                     <div class="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-white rounded-tl-xl"></div>
                                     <div class="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-white rounded-tr-xl"></div>
                                     <div class="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-white rounded-bl-xl"></div>
                                     <div class="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-white rounded-br-xl"></div>
-                                    <!-- Animated Laser -->
                                     <div id="laserLine" class="absolute left-2 right-2 h-0.5 bg-red-500 shadow-[0_0_12px_2px_rgba(239,68,68,0.85)] animate-scan-laser rounded-full"></div>
                                 </div>
-                                <!-- Mode Pill -->
                                 <div id="overlayModePill" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/60 text-white backdrop-blur-sm flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                                     Scanning Active
                                 </div>
                                 <!-- Zoom Indicator Badge (Top-Right) -->
                                 <div id="zoomBadge" class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/70 text-white backdrop-blur-sm flex items-center gap-1 border border-white/15">
-                                    <i data-lucide="zoom-in" class="w-3 h-3 text-indigo-300"></i>
+                                    <svg class="w-3 h-3 text-indigo-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="8"/>
+                                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                        <line x1="11" y1="8" x2="11" y2="14"/>
+                                        <line x1="8" y1="11" x2="14" y2="11"/>
+                                    </svg>
                                     <span id="zoomBadgeText">2x</span>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Camera Error Banner (hidden by default) -->
+                        <!-- Camera Error Banner -->
                         <div id="cameraErrorBanner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-amber-900 text-xs sm:text-sm flex items-start gap-3">
-                            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                            <svg class="w-5 h-5 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+                                <line x1="12" y1="9" x2="12" y2="13"/>
+                                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                            </svg>
                             <div class="space-y-1">
                                 <p class="font-semibold">Camera unavailable or blocked</p>
                                 <p id="cameraErrorText" class="text-amber-800">Please grant camera permission in your browser settings, or use Take Photo / Upload Image below.</p>
@@ -220,21 +244,28 @@
                         <div class="flex flex-wrap items-center gap-2.5">
                             <button id="startCamBtn" type="button"
                                 class="flex-1 min-w-[135px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition">
-                                <i data-lucide="play" class="w-4 h-4"></i>
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polygon points="5 3 19 12 5 21 5 3"/>
+                                </svg>
                                 Start Camera
                             </button>
                             <button id="stopCamBtn" type="button" disabled
                                 class="flex-1 min-w-[115px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold text-sm transition">
-                                <i data-lucide="square" class="w-4 h-4"></i>
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                                </svg>
                                 Stop Camera
                             </button>
-                            <!-- Quick Zoom Toggle (1x / 2x / 3x) -->
                             <button id="zoomToggleBtn" type="button" disabled title="Cycle camera zoom (1x / 2x / 3x)"
                                 class="flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed text-indigo-700 border border-indigo-200 font-bold text-sm transition">
-                                <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                    <line x1="11" y1="8" x2="11" y2="14"/>
+                                    <line x1="8" y1="11" x2="14" y2="11"/>
+                                </svg>
                                 <span id="zoomToggleLabel">2x</span>
                             </button>
-                            <!-- Camera Selector -->
                             <div id="cameraSelectWrapper" class="w-full sm:w-auto sm:min-w-[180px] hidden">
                                 <select id="cameraSelect" aria-label="Select Camera"
                                     class="w-full py-3 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -253,28 +284,33 @@
                                 </span>
                             </div>
 
-                            <!-- Hidden file inputs -->
                             <input id="photoCaptureInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of a barcode">
                             <input id="imageUploadInput" type="file" accept="image/*" class="hidden" aria-label="Upload a barcode image">
-                            <!-- Offscreen container for html5-qrcode file decoding -->
                             <div id="fileScanReader" class="hidden" aria-hidden="true"></div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <button id="takePhotoBtn" type="button"
                                     class="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-emerald-200 transition">
-                                    <i data-lucide="camera" class="w-4 h-4"></i>
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                                        <circle cx="12" cy="13" r="3"/>
+                                    </svg>
                                     <span>Take Photo</span>
                                 </button>
                                 <button id="uploadImageBtn" type="button"
                                     class="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-[0.99] text-indigo-700 border border-indigo-200 font-semibold text-sm transition">
-                                    <i data-lucide="image-up" class="w-4 h-4"></i>
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                                        <circle cx="9" cy="9" r="2"/>
+                                        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                                    </svg>
                                     <span>Upload Image</span>
                                 </button>
                             </div>
 
                             <!-- Decoding Loading State -->
                             <div id="imageDecodeLoading" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-indigo-800 text-xs sm:text-sm font-medium flex items-center gap-3">
-                                <svg class="w-5 h-5 text-indigo-600 animate-spin shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <svg class="w-5 h-5 text-indigo-600 animate-spin shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                 </svg>
@@ -283,13 +319,19 @@
 
                             <!-- Image Decode Error Banner -->
                             <div id="imageDecodeError" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-rose-900 text-xs sm:text-sm flex items-start gap-3">
-                                <i data-lucide="scan-search" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+                                <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
                                 <div class="space-y-1 flex-1">
                                     <p class="font-semibold">No barcode detected in that image</p>
                                     <p id="imageDecodeErrorText" class="text-rose-800">Try taking a closer, clearer photo with good lighting and keep the barcode flat and centered.</p>
                                 </div>
                                 <button id="dismissImageErrorBtn" type="button" aria-label="Dismiss error" class="p-1 rounded-lg text-rose-400 hover:text-rose-700 hover:bg-rose-100 transition">
-                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <line x1="18" y1="6" x2="6" y2="18"/>
+                                        <line x1="6" y1="6" x2="18" y2="18"/>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -301,13 +343,19 @@
                             </label>
                             <form id="manualForm" class="flex flex-col sm:flex-row gap-2">
                                 <div class="relative flex-1">
-                                    <i data-lucide="keyboard" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="2" y="4" width="20" height="16" rx="2"/>
+                                        <path d="M6 8h.001M10 8h.001M14 8h.001M18 8h.001M8 12h.001M12 12h.001M16 12h.001M7 16h10"/>
+                                    </svg>
                                     <input id="manualInput" type="text" placeholder="Type or paste barcode (e.g. 8991234567890)"
                                         class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
                                 </div>
                                 <button id="manualSubmitBtn" type="submit"
                                     class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold whitespace-nowrap transition flex items-center justify-center gap-2">
-                                    <i data-lucide="corner-down-left" class="w-4 h-4"></i>
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="9 10 4 15 9 20"/>
+                                        <path d="M20 4v7a4 4 0 0 1-4 4H4"/>
+                                    </svg>
                                     <span id="manualBtnLabel">Save Code</span>
                                 </button>
                             </form>
@@ -316,15 +364,12 @@
                 </div>
 
                 <!-- Dynamic Scan Result Banner / Card -->
-                <div id="resultCardContainer" class="hidden">
-                    <!-- Rendered dynamically via JS -->
-                </div>
+                <div id="resultCardContainer" class="hidden"></div>
 
             </section>
 
             <!-- Right Column: Saved Barcodes Database -->
             <section id="databaseSection" class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm flex flex-col max-h-[780px]">
-                <!-- Header -->
                 <div class="p-5 border-b border-slate-100 space-y-3.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
@@ -345,17 +390,27 @@
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button id="resetChecksBtn" type="button" title="Reset all verified checkmarks without deleting barcodes"
                             class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition">
-                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                                <path d="M3 3v5h5"/>
+                            </svg>
                             <span>Reset Checks</span>
                         </button>
                         <button id="exportCsvBtn" type="button" title="Export as CSV"
                             class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
                             <span>CSV</span>
                         </button>
                         <button id="clearAllBtn" type="button" title="Clear all saved barcodes"
                             class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
                             <span>Clear</span>
                         </button>
                     </div>
@@ -378,36 +433,36 @@
 
                     <!-- Search Input -->
                     <div class="relative">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
                         <input id="searchInput" type="search" placeholder="Search by code, label, or format..."
                             class="w-full pl-10 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
                     </div>
                 </div>
 
                 <!-- List Container -->
-                <div id="barcodeList" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5">
-                    <!-- Populated via JS -->
-                </div>
+                <div id="barcodeList" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5"></div>
             </section>
 
         </div>
     </main>
 
-    <!-- Custom Modal for Label Editing / Confirming Save / Clear All -->
+    <!-- Custom Modal -->
     <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden animate-pop-in">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 id="modalTitle" class="font-bold text-slate-900 text-base">Edit Barcode</h3>
-                <button id="modalCloseBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
+                <button id="modalCloseBtn" type="button" aria-label="Close modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
                 </button>
             </div>
-            <div id="modalBody" class="p-6 space-y-4">
-                <!-- Dynamic content -->
-            </div>
-            <div id="modalFooter" class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-                <!-- Dynamic buttons -->
-            </div>
+            <div id="modalBody" class="p-6 space-y-4"></div>
+            <div id="modalFooter" class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2"></div>
         </div>
     </div>
 
@@ -419,15 +474,50 @@
             'use strict';
 
             // ==========================================
+            // Inline SVG Icon Helpers (100% offline-safe)
+            // ==========================================
+            const SVG_ICONS = {
+                volumeOn: `<svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+                volumeOff: `<svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+                checkSmall: `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
+                checkCircleLg: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
+                checkDoubleLg: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>`,
+                xCircleLg: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
+                copyCheckLg: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15 2 2 4-4"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+                bookmarkCheckLg: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/><path d="m9 10 2 2 4-4"/></svg>`,
+                bookmarkPlusSm: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="15" y1="10" x2="9" y2="10"/></svg>`,
+                checkCircleSm: `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>`,
+                editSm: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>`,
+                copySm: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+                trashSm: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+                inbox: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>`,
+                searchX: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="m13.5 8.5-5 5"/><path d="m8.5 8.5 5 5"/></svg>`,
+                clock: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+                tag: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>`
+            };
+
+            // ==========================================
             // State & Constants
             // ==========================================
             const STORAGE_KEY = 'barcode_vault_items_v1';
+            const LEGACY_STORAGE_KEYS = [
+                'barcode_vault_items_v1',
+                'barcode_vault_db',
+                'barcodeVaultItems',
+                'barcodes'
+            ];
             const SOUND_KEY = 'barcode_vault_sound_v1';
 
-            let savedItems = loadSavedItems();
+            let savedItems = [];
             let currentMode = 'save'; // 'save' | 'check'
             let currentFilter = 'all'; // 'all' | 'verified' | 'unverified'
-            let soundEnabled = localStorage.getItem(SOUND_KEY) !== 'false';
+            let soundEnabled = true;
+            try {
+                soundEnabled = localStorage.getItem(SOUND_KEY) !== 'false';
+            } catch (e) {
+                soundEnabled = true;
+            }
+
             let html5QrCode = null;
             let fileScannerInstance = null;
             let isScanning = false;
@@ -436,7 +526,7 @@
             let audioCtx = null;
 
             // Zoom state
-            let currentZoomLevel = 2; // Auto-zoom target
+            let currentZoomLevel = 2;
             const ZOOM_LEVELS = [1, 2, 3];
             let activeVideoTrack = null;
 
@@ -463,7 +553,6 @@
             const cameraErrorBanner = document.getElementById('cameraErrorBanner');
             const cameraErrorText = document.getElementById('cameraErrorText');
 
-            // Photo / Image Scanner DOM Elements
             const takePhotoBtn = document.getElementById('takePhotoBtn');
             const uploadImageBtn = document.getElementById('uploadImageBtn');
             const photoCaptureInput = document.getElementById('photoCaptureInput');
@@ -487,7 +576,7 @@
             const jumpToDbBtn = document.getElementById('jumpToDbBtn');
             const installAppBtn = document.getElementById('installAppBtn');
             const soundToggleBtn = document.getElementById('soundToggleBtn');
-            const soundIcon = document.getElementById('soundIcon');
+            const soundIconWrap = document.getElementById('soundIconWrap');
             const soundLabel = document.getElementById('soundLabel');
 
             const modalOverlay = document.getElementById('modalOverlay');
@@ -498,23 +587,46 @@
             const toastContainer = document.getElementById('toastContainer');
 
             // ==========================================
-            // Storage Helpers
+            // Barcode Normalization & Safe Storage Helpers
             // ==========================================
             function normalizeBarcode(raw) {
-                return String(raw || '').trim().replace(/^-+/, '');
+                return String(raw || '').trim().replace(/^-+/, '').trim();
             }
 
             function loadSavedItems() {
                 try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    const parsed = raw ? JSON.parse(raw) : [];
+                    let parsed = null;
+                    let sourceKey = null;
+
+                    for (const key of LEGACY_STORAGE_KEYS) {
+                        const raw = localStorage.getItem(key);
+                        if (!raw) continue;
+                        try {
+                            const candidate = JSON.parse(raw);
+                            if (Array.isArray(candidate) && candidate.length > 0) {
+                                parsed = candidate;
+                                sourceKey = key;
+                                break;
+                            }
+                            if (Array.isArray(candidate) && parsed === null) {
+                                parsed = candidate;
+                                sourceKey = key;
+                            }
+                        } catch (parseErr) {
+                            console.warn(`Skipping invalid JSON in key "${key}":`, parseErr);
+                        }
+                    }
+
                     if (!Array.isArray(parsed)) return [];
 
-                    // Migrate/clean existing entries: strip leading '-' and deduplicate
-                    let changed = false;
+                    let changed = sourceKey !== STORAGE_KEY;
                     const byCode = new Map();
 
                     for (const item of parsed) {
+                        if (!item || typeof item !== 'object') {
+                            changed = true;
+                            continue;
+                        }
                         const originalCode = String(item.code || '');
                         const cleanedCode = normalizeBarcode(originalCode);
                         if (!cleanedCode) {
@@ -526,8 +638,11 @@
                         }
 
                         const normalizedItem = {
-                            ...item,
+                            id: item.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)),
                             code: cleanedCode,
+                            label: String(item.label || '').trim(),
+                            format: String(item.format || 'UNKNOWN'),
+                            savedAt: item.savedAt || new Date().toISOString(),
                             verified: Boolean(item.verified),
                             verifiedAt: item.verifiedAt || null
                         };
@@ -535,7 +650,6 @@
                         if (byCode.has(cleanedCode)) {
                             changed = true;
                             const existing = byCode.get(cleanedCode);
-                            // Prefer the verified entry, or preserve the earlier saved entry
                             if (!existing.verified && normalizedItem.verified) {
                                 byCode.set(cleanedCode, {
                                     ...existing,
@@ -569,6 +683,7 @@
                 try {
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(savedItems));
                 } catch (err) {
+                    console.error('Failed to write localStorage:', err);
                     showToast('Could not save to local storage.', 'error');
                 }
             }
@@ -576,20 +691,6 @@
             function findByCode(code) {
                 const normalized = normalizeBarcode(code);
                 return savedItems.find(item => normalizeBarcode(item.code) === normalized) || null;
-            }
-            }
-
-            function persistItems() {
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedItems));
-                } catch (err) {
-                    showToast('Could not save to local storage.', 'error');
-                }
-            }
-
-            function findByCode(code) {
-                const normalized = code.trim();
-                return savedItems.find(item => item.code === normalized) || null;
             }
 
             // ==========================================
@@ -600,55 +701,59 @@
                     try {
                         if (!audioCtx) {
                             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                            audioCtx = new AudioContextClass();
+                            if (AudioContextClass) {
+                                audioCtx = new AudioContextClass();
+                            }
                         }
-                        if (audioCtx.state === 'suspended') {
-                            audioCtx.resume();
-                        }
-                        const osc = audioCtx.createOscillator();
-                        const gain = audioCtx.createGain();
-                        osc.connect(gain);
-                        gain.connect(audioCtx.destination);
+                        if (audioCtx) {
+                            if (audioCtx.state === 'suspended') {
+                                audioCtx.resume();
+                            }
+                            const osc = audioCtx.createOscillator();
+                            const gain = audioCtx.createGain();
+                            osc.connect(gain);
+                            gain.connect(audioCtx.destination);
 
-                        if (type === 'success') {
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-                            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
-                            osc.start();
-                            osc.stop(audioCtx.currentTime + 0.12);
-                        } else if (type === 'duplicate' || type === 'already_verified') {
-                            osc.type = 'triangle';
-                            osc.frequency.setValueAtTime(520, audioCtx.currentTime);
-                            osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.08);
-                            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
-                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
-                            osc.start();
-                            osc.stop(audioCtx.currentTime + 0.22);
-                        } else {
-                            osc.type = 'sawtooth';
-                            osc.frequency.setValueAtTime(240, audioCtx.currentTime);
-                            gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
-                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
-                            osc.start();
-                            osc.stop(audioCtx.currentTime + 0.24);
+                            if (type === 'success') {
+                                osc.type = 'sine';
+                                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+                                osc.start();
+                                osc.stop(audioCtx.currentTime + 0.12);
+                            } else if (type === 'duplicate' || type === 'already_verified') {
+                                osc.type = 'triangle';
+                                osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+                                osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.08);
+                                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+                                osc.start();
+                                osc.stop(audioCtx.currentTime + 0.22);
+                            } else {
+                                osc.type = 'sawtooth';
+                                osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+                                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
+                                osc.start();
+                                osc.stop(audioCtx.currentTime + 0.24);
+                            }
                         }
                     } catch (e) {
                         // Audio blocked or unsupported
                     }
                 }
                 if (soundEnabled && navigator.vibrate) {
-                    if (type === 'success') navigator.vibrate(60);
-                    else if (type === 'duplicate' || type === 'already_verified') navigator.vibrate([50, 40, 50]);
-                    else navigator.vibrate([120, 60, 120]);
+                    try {
+                        if (type === 'success') navigator.vibrate(60);
+                        else if (type === 'duplicate' || type === 'already_verified') navigator.vibrate([50, 40, 50]);
+                        else navigator.vibrate([120, 60, 120]);
+                    } catch (e) {}
                 }
             }
 
             function updateSoundUI() {
                 soundLabel.textContent = soundEnabled ? 'Sound On' : 'Muted';
-                soundIcon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
-                soundIcon.className = soundEnabled ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-slate-400';
-                lucide.createIcons();
+                soundIconWrap.innerHTML = soundEnabled ? SVG_ICONS.volumeOn : SVG_ICONS.volumeOff;
             }
 
             // ==========================================
@@ -672,7 +777,7 @@
                         minute: '2-digit'
                     });
                 } catch {
-                    return isoString;
+                    return String(isoString);
                 }
             }
 
@@ -724,7 +829,6 @@
                     modalFooter.appendChild(btn);
                 });
                 modalOverlay.classList.remove('hidden');
-                lucide.createIcons();
             }
 
             function closeModal() {
@@ -789,7 +893,6 @@
                         promptSaveWithLabel(code, formatName);
                     }
                 } else {
-                    // Check / Verify Mode
                     if (!existing) {
                         playFeedback('error');
                         renderResultCard({
@@ -798,7 +901,6 @@
                             format: formatName
                         });
                     } else if (existing.verified) {
-                        // Already verified — no need to check again!
                         playFeedback('already_verified');
                         renderResultCard({
                             status: 'already_verified',
@@ -806,7 +908,6 @@
                         });
                         showToast('Already verified! No need to check again.', 'info');
                     } else {
-                        // Found & NOT yet verified -> Mark as verified now
                         existing.verified = true;
                         existing.verifiedAt = new Date().toISOString();
                         persistItems();
@@ -826,7 +927,7 @@
                 const newItem = {
                     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
                     code: cleanCode,
-                    label: label.trim(),
+                    label: String(label || '').trim(),
                     format: format || 'UNKNOWN',
                     savedAt: new Date().toISOString(),
                     verified: false,
@@ -935,7 +1036,7 @@
                         <div class="animate-pop-in rounded-3xl border-2 border-emerald-500 bg-emerald-50 p-5 shadow-sm">
                             <div class="flex items-start gap-3.5">
                                 <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                                    <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+                                    ${SVG_ICONS.checkCircleLg}
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-600 text-white">
@@ -944,8 +1045,8 @@
                                     <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
                                     ${item.label ? `<p class="text-sm font-semibold text-emerald-900 mt-0.5">${escapeHtml(item.label)}</p>` : '<p class="text-xs text-emerald-700 mt-0.5 italic">No custom label</p>'}
                                     <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-800">
-                                        <span class="flex items-center gap-1 font-semibold"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Checked ${escapeHtml(formatDate(item.verifiedAt))}</span>
-                                        <span class="flex items-center gap-1"><i data-lucide="tag" class="w-3.5 h-3.5"></i> ${escapeHtml(item.format || 'UNKNOWN')}</span>
+                                        <span class="flex items-center gap-1 font-semibold">${SVG_ICONS.clock} Checked ${escapeHtml(formatDate(item.verifiedAt))}</span>
+                                        <span class="flex items-center gap-1">${SVG_ICONS.tag} ${escapeHtml(item.format || 'UNKNOWN')}</span>
                                     </div>
                                 </div>
                             </div>
@@ -954,18 +1055,18 @@
                 } else if (payload.status === 'already_verified') {
                     const item = payload.item;
                     resultCardContainer.innerHTML = `
-                        <div class="animate-pop-in rounded-3xl border-2 border-indigo-500 bg-indigo-50 p-5 shadow-sm">
+                        <div class="animate-pop-in rounded-3xl border-2 border-blue-500 bg-blue-50 p-5 shadow-sm">
                             <div class="flex items-start gap-3.5">
-                                <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                                    <i data-lucide="check-check" class="w-7 h-7"></i>
+                                <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                    ${SVG_ICONS.checkDoubleLg}
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-blue-600 text-white">
                                         Already Verified
                                     </span>
                                     <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
-                                    ${item.label ? `<p class="text-sm font-semibold text-indigo-900 mt-0.5">${escapeHtml(item.label)}</p>` : ''}
-                                    <p class="text-xs sm:text-sm text-indigo-800 mt-1.5 font-medium">
+                                    ${item.label ? `<p class="text-sm font-semibold text-blue-900 mt-0.5">${escapeHtml(item.label)}</p>` : ''}
+                                    <p class="text-xs sm:text-sm text-blue-800 mt-1.5 font-medium">
                                         No need to check again — already verified on <span class="font-bold">${escapeHtml(formatDate(item.verifiedAt))}</span>.
                                     </p>
                                 </div>
@@ -977,7 +1078,7 @@
                         <div class="animate-pop-in rounded-3xl border-2 border-rose-500 bg-rose-50 p-5 shadow-sm">
                             <div class="flex items-start gap-3.5">
                                 <div class="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0">
-                                    <i data-lucide="x-circle" class="w-7 h-7"></i>
+                                    ${SVG_ICONS.xCircleLg}
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-rose-600 text-white">
@@ -987,7 +1088,7 @@
                                     <p class="text-xs sm:text-sm text-rose-800 mt-1">This barcode is not in your saved database yet.</p>
                                     <button id="quickSaveNotFoundBtn" type="button"
                                         class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
-                                        <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                                        ${SVG_ICONS.bookmarkPlusSm}
                                         Save This Barcode Now
                                     </button>
                                 </div>
@@ -1006,7 +1107,7 @@
                         <div class="animate-pop-in rounded-3xl border-2 border-amber-400 bg-amber-50 p-5 shadow-sm">
                             <div class="flex items-start gap-3.5">
                                 <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                                    <i data-lucide="copy-check" class="w-7 h-7"></i>
+                                    ${SVG_ICONS.copyCheckLg}
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-600 text-white">
@@ -1015,7 +1116,7 @@
                                     <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
                                     ${item.label ? `<p class="text-sm font-semibold text-amber-900 mt-0.5">${escapeHtml(item.label)}</p>` : ''}
                                     <p class="mt-2 text-xs text-amber-800 flex items-center gap-1">
-                                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                        ${SVG_ICONS.clock}
                                         Originally saved on ${escapeHtml(formatDate(item.savedAt))}
                                     </p>
                                 </div>
@@ -1028,7 +1129,7 @@
                         <div class="animate-pop-in rounded-3xl border-2 border-indigo-500 bg-indigo-50 p-5 shadow-sm">
                             <div class="flex items-start gap-3.5">
                                 <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                                    <i data-lucide="bookmark-check" class="w-7 h-7"></i>
+                                    ${SVG_ICONS.bookmarkCheckLg}
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
@@ -1038,7 +1139,7 @@
                                     <div class="mt-3 flex flex-wrap items-center gap-2">
                                         <button id="addLabelResultBtn" type="button"
                                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
-                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                            ${SVG_ICONS.editSm}
                                             ${item.label ? 'Edit Label' : 'Add Label / Note'}
                                         </button>
                                         <span class="text-xs text-indigo-800">${escapeHtml(formatDate(item.savedAt))}</span>
@@ -1051,8 +1152,6 @@
                         promptEditLabel(item.id);
                     });
                 }
-
-                lucide.createIcons();
             }
 
             // ==========================================
@@ -1067,6 +1166,7 @@
                 dbCountPill.textContent = total;
                 verifyProgressBadge.textContent = `${verifiedCount} / ${total} Verified`;
                 verifyProgressBar.style.width = `${pct}%`;
+
                 const rawQuery = searchInput.value.trim().toLowerCase();
                 const cleanedQuery = normalizeBarcode(rawQuery).toLowerCase();
                 let filtered = savedItems;
@@ -1089,17 +1189,16 @@
                     barcodeList.innerHTML = `
                         <div class="py-12 px-4 text-center flex flex-col items-center justify-center">
                             <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
-                                <i data-lucide="${query ? 'search-x' : 'inbox'}" class="w-7 h-7"></i>
+                                ${rawQuery ? SVG_ICONS.searchX : SVG_ICONS.inbox}
                             </div>
                             <p class="font-semibold text-slate-700 text-sm">
-                                ${query ? 'No matching barcodes' : (currentFilter !== 'all' ? `No ${currentFilter} barcodes` : 'Your vault is empty')}
+                                ${rawQuery ? 'No matching barcodes' : (currentFilter !== 'all' ? `No ${currentFilter} barcodes` : 'Your vault is empty')}
                             </p>
                             <p class="text-xs text-slate-500 mt-1 max-w-[240px]">
-                                ${query ? 'Try a different search term.' : 'Scan a barcode or enter one manually to start building your list.'}
+                                ${rawQuery ? 'Try a different search term.' : 'Scan a barcode or enter one manually to start building your list.'}
                             </p>
                         </div>
                     `;
-                    lucide.createIcons();
                     return;
                 }
 
@@ -1110,7 +1209,7 @@
                                 <div class="flex items-center gap-1.5 flex-wrap mb-1">
                                     ${item.verified
                                         ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                                <i data-lucide="check" class="w-3 h-3"></i> Verified
+                                                ${SVG_ICONS.checkSmall} Verified
                                            </span>`
                                         : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                                 Unverified
@@ -1139,26 +1238,24 @@
                             <div class="flex items-center gap-1 shrink-0">
                                 <button type="button" data-action="toggle-verify" data-id="${item.id}" title="${item.verified ? 'Unmark verified' : 'Mark as verified'}"
                                     class="p-2 rounded-lg transition ${item.verified ? 'text-emerald-700 bg-emerald-100 hover:bg-emerald-200' : 'text-slate-500 hover:text-emerald-700 hover:bg-emerald-50'}">
-                                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                    ${SVG_ICONS.checkCircleSm}
                                 </button>
                                 <button type="button" data-action="edit" data-id="${item.id}" title="Edit label"
                                     class="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
-                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                    ${SVG_ICONS.editSm}
                                 </button>
                                 <button type="button" data-action="copy" data-code="${escapeHtml(item.code)}" title="Copy barcode"
                                     class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition">
-                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    ${SVG_ICONS.copySm}
                                 </button>
                                 <button type="button" data-action="delete" data-id="${item.id}" title="Delete"
                                     class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    ${SVG_ICONS.trashSm}
                                 </button>
                             </div>
                         </div>
                     </article>
                 `).join('');
-
-                lucide.createIcons();
             }
 
             // ==========================================
@@ -1177,7 +1274,6 @@
 
                 let appliedZoom = targetZoom;
 
-                // Try native hardware/optical zoom constraint first
                 if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === 'function') {
                     try {
                         const capabilities = activeVideoTrack.getCapabilities();
@@ -1201,7 +1297,6 @@
                     }
                 }
 
-                // Smooth CSS scale fallback when native zoom is unsupported
                 if (videoEl) {
                     videoEl.style.transformOrigin = 'center center';
                     videoEl.style.transform = targetZoom > 1 ? `scale(${targetZoom})` : '';
@@ -1296,9 +1391,7 @@
                             const formatName = decodedResult?.result?.format?.formatName || 'BARCODE';
                             handleBarcodeInput(decodedText, formatName);
                         },
-                        () => {
-                            // Ignore per-frame scan misses
-                        }
+                        () => {}
                     );
 
                     isScanning = true;
@@ -1307,7 +1400,6 @@
                     stopCamBtn.disabled = false;
                     zoomToggleBtn.disabled = false;
 
-                    // Automatically apply 2x zoom when the live camera starts
                     setTimeout(() => {
                         if (isScanning) {
                             applyCameraZoom(2);
@@ -1393,7 +1485,7 @@
             }
 
             // ==========================================
-            // Export CSV (includes verified & verifiedAt)
+            // Export CSV
             // ==========================================
             function exportCsv() {
                 if (savedItems.length === 0) {
@@ -1560,7 +1652,9 @@
 
             soundToggleBtn.addEventListener('click', () => {
                 soundEnabled = !soundEnabled;
-                localStorage.setItem(SOUND_KEY, String(soundEnabled));
+                try {
+                    localStorage.setItem(SOUND_KEY, String(soundEnabled));
+                } catch (e) {}
                 updateSoundUI();
             });
 
@@ -1573,10 +1667,22 @@
                 if (e.target === modalOverlay) closeModal();
             });
 
-            // Initialize UI
-            updateSoundUI();
-            renderDatabase();
-            lucide.createIcons();
+            // ==========================================
+            // Safe Initialization
+            // ==========================================
+            try {
+                savedItems = loadSavedItems();
+            } catch (err) {
+                console.error('Initialization load error:', err);
+                savedItems = [];
+            }
+
+            try {
+                updateSoundUI();
+                renderDatabase();
+            } catch (err) {
+                console.error('Initial render error:', err);
+            }
 
             // ==========================================
             // PWA Install Prompt & Service Worker
@@ -1588,7 +1694,6 @@
                 deferredInstallPrompt = e;
                 installAppBtn.classList.remove('hidden');
                 installAppBtn.classList.add('flex');
-                lucide.createIcons();
             });
 
             installAppBtn.addEventListener('click', async () => {
