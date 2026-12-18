@@ -500,21 +500,83 @@
             // ==========================================
             // Storage Helpers
             // ==========================================
+            function normalizeBarcode(raw) {
+                return String(raw || '').trim().replace(/^-+/, '');
+            }
+
             function loadSavedItems() {
                 try {
                     const raw = localStorage.getItem(STORAGE_KEY);
                     const parsed = raw ? JSON.parse(raw) : [];
                     if (!Array.isArray(parsed)) return [];
-                    // Ensure legacy items have verified / verifiedAt fields
-                    return parsed.map(item => ({
-                        ...item,
-                        verified: Boolean(item.verified),
-                        verifiedAt: item.verifiedAt || null
-                    }));
+
+                    // Migrate/clean existing entries: strip leading '-' and deduplicate
+                    let changed = false;
+                    const byCode = new Map();
+
+                    for (const item of parsed) {
+                        const originalCode = String(item.code || '');
+                        const cleanedCode = normalizeBarcode(originalCode);
+                        if (!cleanedCode) {
+                            changed = true;
+                            continue;
+                        }
+                        if (cleanedCode !== originalCode) {
+                            changed = true;
+                        }
+
+                        const normalizedItem = {
+                            ...item,
+                            code: cleanedCode,
+                            verified: Boolean(item.verified),
+                            verifiedAt: item.verifiedAt || null
+                        };
+
+                        if (byCode.has(cleanedCode)) {
+                            changed = true;
+                            const existing = byCode.get(cleanedCode);
+                            // Prefer the verified entry, or preserve the earlier saved entry
+                            if (!existing.verified && normalizedItem.verified) {
+                                byCode.set(cleanedCode, {
+                                    ...existing,
+                                    ...normalizedItem,
+                                    label: existing.label || normalizedItem.label
+                                });
+                            } else if (!existing.label && normalizedItem.label) {
+                                existing.label = normalizedItem.label;
+                            }
+                        } else {
+                            byCode.set(cleanedCode, normalizedItem);
+                        }
+                    }
+
+                    const cleanedItems = Array.from(byCode.values());
+                    if (changed) {
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanedItems));
+                        } catch (writeErr) {
+                            console.warn('Could not persist migrated barcodes:', writeErr);
+                        }
+                    }
+                    return cleanedItems;
                 } catch (err) {
                     console.error('Failed to read localStorage:', err);
                     return [];
                 }
+            }
+
+            function persistItems() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedItems));
+                } catch (err) {
+                    showToast('Could not save to local storage.', 'error');
+                }
+            }
+
+            function findByCode(code) {
+                const normalized = normalizeBarcode(code);
+                return savedItems.find(item => normalizeBarcode(item.code) === normalized) || null;
+            }
             }
 
             function persistItems() {
@@ -707,7 +769,7 @@
             // Core Barcode Handling
             // ==========================================
             function handleBarcodeInput(rawCode, formatName = 'UNKNOWN') {
-                const code = (rawCode || '').trim();
+                const code = normalizeBarcode(rawCode);
                 if (!code) return;
 
                 const existing = findByCode(code);
@@ -760,9 +822,10 @@
             }
 
             function saveNewBarcode(code, label = '', format = 'MANUAL') {
+                const cleanCode = normalizeBarcode(code);
                 const newItem = {
                     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-                    code: code.trim(),
+                    code: cleanCode,
                     label: label.trim(),
                     format: format || 'UNKNOWN',
                     savedAt: new Date().toISOString(),
@@ -1004,8 +1067,8 @@
                 dbCountPill.textContent = total;
                 verifyProgressBadge.textContent = `${verifiedCount} / ${total} Verified`;
                 verifyProgressBar.style.width = `${pct}%`;
-
-                const query = searchInput.value.trim().toLowerCase();
+                const rawQuery = searchInput.value.trim().toLowerCase();
+                const cleanedQuery = normalizeBarcode(rawQuery).toLowerCase();
                 let filtered = savedItems;
 
                 if (currentFilter === 'verified') {
@@ -1014,11 +1077,11 @@
                     filtered = filtered.filter(i => !i.verified);
                 }
 
-                if (query) {
+                if (rawQuery) {
                     filtered = filtered.filter(item =>
-                        item.code.toLowerCase().includes(query) ||
-                        (item.label && item.label.toLowerCase().includes(query)) ||
-                        (item.format && item.format.toLowerCase().includes(query))
+                        item.code.toLowerCase().includes(cleanedQuery || rawQuery) ||
+                        (item.label && item.label.toLowerCase().includes(rawQuery)) ||
+                        (item.format && item.format.toLowerCase().includes(rawQuery))
                     );
                 }
 
