@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barcode Vault - Scan, Save & Verify</title>
+    <!-- PWA Manifest & Theme -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <!-- iOS Web App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Barcode Vault">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- html5-qrcode library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'scan-laser': 'scanLaser 2s ease-in-out infinite',
+                        'pop-in': 'popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+                    },
+                    keyframes: {
+                        scanLaser: {
+                            '0%, 100%': { top: '8%', opacity: '0.85' },
+                            '50%': { top: '90%', opacity: '1' },
+                        },
+                        popIn: {
+                            '0%': { transform: 'scale(0.95) translateY(6px)', opacity: '0' },
+                            '100%': { transform: 'scale(1) translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ensure html5-qrcode video fits nicely inside our custom container */
+        #reader {
+            border: none !important;
+            width: 100% !important;
+        }
+        #reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            border-radius: 1rem;
+        }
+        /* Hide default html5-qrcode UI elements we replace */
+        #reader__dashboard_section_csr,
+        #reader__header_message,
+        #reader__scan_region > img {
+            display: none !important;
+        }
+        /* Custom scrollbar for database list */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+                    <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none">Barcode Vault</h1>
+                    <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Scan, save & verify instantly</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Install App Button (shown when beforeinstallprompt fires) -->
+                <button id="installAppBtn" type="button"
+                    class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-95 transition shadow-sm">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Install App</span>
+                </button>
+
+                <!-- Sound / Haptic Toggle -->
+                <button id="soundToggleBtn" type="button" title="Toggle beep & vibration feedback"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-95 transition">
+                    <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 text-indigo-600"></i>
+                    <span class="hidden sm:inline" id="soundLabel">Sound On</span>
+                </button>
+
+                <!-- Total Saved Badge -->
+                <button id="jumpToDbBtn" type="button"
+                    class="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-semibold hover:bg-indigo-100 transition">
+                    <i data-lucide="database" class="w-4 h-4"></i>
+                    <span id="totalSavedBadge">0</span>
+                    <span class="hidden sm:inline">Saved</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
+
+        <!-- Segmented Mode Control -->
+        <div class="bg-slate-200/80 p-1.5 rounded-2xl flex items-center gap-1 max-w-md mx-auto shadow-inner">
+            <button id="modeSaveBtn" type="button"
+                class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-indigo-700 shadow-sm">
+                <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                <span>Scan & Save</span>
+            </button>
+            <button id="modeCheckBtn" type="button"
+                class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>Check / Verify</span>
+            </button>
+        </div>
+
+        <!-- Two-Column Responsive Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Left Column: Scanner & Result Area -->
+            <section class="lg:col-span-7 space-y-5">
+
+                <!-- Camera Card -->
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+                    <!-- Card Header -->
+                    <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <span id="modeDot" class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                            <h2 id="scannerCardTitle" class="font-semibold text-slate-900 text-sm sm:text-base">
+                                Scan & Save Mode
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <!-- Auto-save toggle (visible only in Save mode) -->
+                            <label id="autoSaveWrapper" class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                                <input id="autoSaveToggle" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                                <span>Auto-save new</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Viewfinder Area -->
+                    <div class="p-4 sm:p-5 space-y-4">
+                        <div id="scannerContainer" class="relative w-full aspect-[4/3] sm:aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center">
+                            <!-- html5-qrcode target element -->
+                            <div id="reader" class="w-full h-full"></div>
+
+                            <!-- Idle / Placeholder Overlay -->
+                            <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-900 text-slate-200 z-10">
+                                <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mb-3 text-indigo-400">
+                                    <i data-lucide="camera" class="w-8 h-8"></i>
+                                </div>
+                                <p class="font-semibold text-white text-base">Camera is paused</p>
+                                <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-xs">
+                                    Tap <span class="text-white font-medium">Start Camera</span> below to scan 1D barcodes or QR codes, or use manual entry.
+                                </p>
+                            </div>
+
+                            <!-- Active Laser & Framing Overlay -->
+                            <div id="scannerOverlay" class="hidden pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                                <!-- Corner brackets -->
+                                <div class="relative w-[78%] h-[58%] max-w-sm">
+                                    <div class="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-white rounded-tl-xl"></div>
+                                    <div class="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-white rounded-tr-xl"></div>
+                                    <div class="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-white rounded-bl-xl"></div>
+                                    <div class="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-white rounded-br-xl"></div>
+                                    <!-- Animated Laser -->
+                                    <div id="laserLine" class="absolute left-2 right-2 h-0.5 bg-red-500 shadow-[0_0_12px_2px_rgba(239,68,68,0.85)] animate-scan-laser rounded-full"></div>
+                                </div>
+                                <!-- Mode Pill -->
+                                <div id="overlayModePill" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/60 text-white backdrop-blur-sm flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    Scanning Active
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Camera Error Banner (hidden by default) -->
+                        <div id="cameraErrorBanner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-amber-900 text-xs sm:text-sm flex items-start gap-3">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                            <div class="space-y-1">
+                                <p class="font-semibold">Camera unavailable or blocked</p>
+                                <p id="cameraErrorText" class="text-amber-800">Please grant camera permission in your browser settings, or use the manual barcode entry box below.</p>
+                            </div>
+                        </div>
+
+                        <!-- Camera Controls -->
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button id="startCamBtn" type="button"
+                                class="flex-1 min-w-[140px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition">
+                                <i data-lucide="play" class="w-4 h-4"></i>
+                                Start Camera
+                            </button>
+                            <button id="stopCamBtn" type="button" disabled
+                                class="flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold text-sm transition">
+                                <i data-lucide="square" class="w-4 h-4"></i>
+                                Stop Camera
+                            </button>
+                            <!-- Camera Selector -->
+                            <div id="cameraSelectWrapper" class="w-full sm:w-auto sm:min-w-[180px] hidden">
+                                <select id="cameraSelect" aria-label="Select Camera"
+                                    class="w-full py-3 px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- NEW: Photo / Image Scanner (Works without live camera permissions!) -->
+                        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                    Scan from Photo (No Permission Needed)
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Best for Mobile
+                                </span>
+                            </div>
+
+                            <!-- Hidden file inputs -->
+                            <input id="photoCaptureInput" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take a photo of a barcode">
+                            <input id="imageUploadInput" type="file" accept="image/*" class="hidden" aria-label="Upload a barcode image">
+                            <!-- Offscreen container for html5-qrcode file decoding -->
+                            <div id="fileScanReader" class="hidden" aria-hidden="true"></div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button id="takePhotoBtn" type="button"
+                                    class="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-emerald-200 transition">
+                                    <i data-lucide="camera" class="w-4 h-4"></i>
+                                    <span>Take Photo</span>
+                                </button>
+                                <button id="uploadImageBtn" type="button"
+                                    class="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-[0.99] text-indigo-700 border border-indigo-200 font-semibold text-sm transition">
+                                    <i data-lucide="image-up" class="w-4 h-4"></i>
+                                    <span>Upload Image</span>
+                                </button>
+                            </div>
+
+                            <!-- Decoding Loading State -->
+                            <div id="imageDecodeLoading" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-indigo-800 text-xs sm:text-sm font-medium flex items-center gap-3">
+                                <svg class="w-5 h-5 text-indigo-600 animate-spin shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                </svg>
+                                <span>Scanning photo for barcodes...</span>
+                            </div>
+
+                            <!-- Image Decode Error Banner -->
+                            <div id="imageDecodeError" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-rose-900 text-xs sm:text-sm flex items-start gap-3">
+                                <i data-lucide="scan-search" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+                                <div class="space-y-1 flex-1">
+                                    <p class="font-semibold">No barcode detected in that image</p>
+                                    <p id="imageDecodeErrorText" class="text-rose-800">Try taking a closer, clearer photo with good lighting and keep the barcode flat and centered.</p>
+                                </div>
+                                <button id="dismissImageErrorBtn" type="button" aria-label="Dismiss error" class="p-1 rounded-lg text-rose-400 hover:text-rose-700 hover:bg-rose-100 transition">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Manual Barcode Entry Fallback -->
+                        <div class="pt-3 border-t border-slate-100">
+                            <label for="manualInput" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                                Manual Entry Fallback
+                            </label>
+                            <form id="manualForm" class="flex flex-col sm:flex-row gap-2">
+                                <div class="relative flex-1">
+                                    <i data-lucide="keyboard" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input id="manualInput" type="text" placeholder="Type or paste barcode (e.g. 8991234567890)"
+                                        class="w-full pl-10 pr-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                                </div>
+                                <button id="manualSubmitBtn" type="submit"
+                                    class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold whitespace-nowrap transition flex items-center justify-center gap-2">
+                                    <i data-lucide="corner-down-left" class="w-4 h-4"></i>
+                                    <span id="manualBtnLabel">Save Code</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Scan Result Banner / Card -->
+                <div id="resultCardContainer" class="hidden">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+
+            </section>
+
+            <!-- Right Column: Saved Barcodes Database -->
+            <section id="databaseSection" class="lg:col-span-5 bg-white rounded-3xl border border-slate-200 shadow-sm flex flex-col max-h-[760px]">
+                <!-- Header -->
+                <div class="p-5 border-b border-slate-100 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <h2 class="font-bold text-slate-900 text-base">Saved Barcodes</h2>
+                            <span id="dbCountPill" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">0</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button id="exportCsvBtn" type="button" title="Export as CSV"
+                                class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>CSV</span>
+                            </button>
+                            <button id="clearAllBtn" type="button" title="Clear all saved barcodes"
+                                class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                <span>Clear</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input id="searchInput" type="search" placeholder="Search by code, label, or format..."
+                            class="w-full pl-10 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    </div>
+                </div>
+
+                <!-- List Container -->
+                <div id="barcodeList" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2.5">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Custom Modal for Label Editing / Confirming Save / Clear All -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden animate-pop-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="modalTitle" class="font-bold text-slate-900 text-base">Edit Barcode</h3>
+                <button id="modalCloseBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="modalBody" class="p-6 space-y-4">
+                <!-- Dynamic content -->
+            </div>
+            <div id="modalFooter" class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                <!-- Dynamic buttons -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==========================================
+            // State & Constants
+            // ==========================================
+            const STORAGE_KEY = 'barcode_vault_items_v1';
+            const SOUND_KEY = 'barcode_vault_sound_v1';
+
+            let savedItems = loadSavedItems();
+            let currentMode = 'save'; // 'save' | 'check'
+            let soundEnabled = localStorage.getItem(SOUND_KEY) !== 'false';
+            let html5QrCode = null;
+            let isScanning = false;
+            let lastScanCode = null;
+            let lastScanTime = 0;
+            let audioCtx = null;
+
+            // DOM Elements
+            const modeSaveBtn = document.getElementById('modeSaveBtn');
+            const modeCheckBtn = document.getElementById('modeCheckBtn');
+            const modeDot = document.getElementById('modeDot');
+            const scannerCardTitle = document.getElementById('scannerCardTitle');
+            const autoSaveWrapper = document.getElementById('autoSaveWrapper');
+            const autoSaveToggle = document.getElementById('autoSaveToggle');
+            const manualBtnLabel = document.getElementById('manualBtnLabel');
+            const manualForm = document.getElementById('manualForm');
+            const manualInput = document.getElementById('manualInput');
+
+            const startCamBtn = document.getElementById('startCamBtn');
+            const stopCamBtn = document.getElementById('stopCamBtn');
+            const cameraSelectWrapper = document.getElementById('cameraSelectWrapper');
+            const cameraSelect = document.getElementById('cameraSelect');
+            const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+            const scannerOverlay = document.getElementById('scannerOverlay');
+            const cameraErrorBanner = document.getElementById('cameraErrorBanner');
+            const cameraErrorText = document.getElementById('cameraErrorText');
+
+            // NEW: Photo / Image Scanner DOM Elements
+            const takePhotoBtn = document.getElementById('takePhotoBtn');
+            const uploadImageBtn = document.getElementById('uploadImageBtn');
+            const photoCaptureInput = document.getElementById('photoCaptureInput');
+            const imageUploadInput = document.getElementById('imageUploadInput');
+            const imageDecodeLoading = document.getElementById('imageDecodeLoading');
+            const imageDecodeError = document.getElementById('imageDecodeError');
+            const imageDecodeErrorText = document.getElementById('imageDecodeErrorText');
+            const dismissImageErrorBtn = document.getElementById('dismissImageErrorBtn');
+
+            const resultCardContainer = document.getElementById('resultCardContainer');
+            const totalSavedBadge = document.getElementById('totalSavedBadge');
+            const dbCountPill = document.getElementById('dbCountPill');
+            const barcodeList = document.getElementById('barcodeList');
+            const searchInput = document.getElementById('searchInput');
+            const exportCsvBtn = document.getElementById('exportCsvBtn');
+            const clearAllBtn = document.getElementById('clearAllBtn');
+            const jumpToDbBtn = document.getElementById('jumpToDbBtn');
+            const installAppBtn = document.getElementById('installAppBtn');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundIcon = document.getElementById('soundIcon');
+            const soundLabel = document.getElementById('soundLabel');
+
+            const modalOverlay = document.getElementById('modalOverlay');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalBody = document.getElementById('modalBody');
+            const modalFooter = document.getElementById('modalFooter');
+            const modalCloseBtn = document.getElementById('modalCloseBtn');
+            const toastContainer = document.getElementById('toastContainer');
+
+            // ==========================================
+            // Storage Helpers
+            // ==========================================
+            function loadSavedItems() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    const parsed = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (err) {
+                    console.error('Failed to read localStorage:', err);
+                    return [];
+                }
+            }
+
+            function persistItems() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedItems));
+                } catch (err) {
+                    showToast('Could not save to local storage.', 'error');
+                }
+            }
+
+            function findByCode(code) {
+                const normalized = code.trim();
+                return savedItems.find(item => item.code === normalized) || null;
+            }
+
+            // ==========================================
+            // Audio & Haptic Feedback
+            // ==========================================
+            function playFeedback(type = 'success') {
+                if (soundEnabled) {
+                    try {
+                        if (!audioCtx) {
+                            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                            audioCtx = new AudioContextClass();
+                        }
+                        if (audioCtx.state === 'suspended') {
+                            audioCtx.resume();
+                        }
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+
+                        if (type === 'success') {
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+                            osc.start();
+                            osc.stop(audioCtx.currentTime + 0.12);
+                        } else if (type === 'duplicate') {
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+                            osc.frequency.setValueAtTime(660, audioCtx.currentTime + 0.08);
+                            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+                            osc.start();
+                            osc.stop(audioCtx.currentTime + 0.22);
+                        } else {
+                            osc.type = 'sawtooth';
+                            osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+                            gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.24);
+                            osc.start();
+                            osc.stop(audioCtx.currentTime + 0.24);
+                        }
+                    } catch (e) {
+                        // Audio blocked or unsupported
+                    }
+                }
+                if (soundEnabled && navigator.vibrate) {
+                    if (type === 'success') navigator.vibrate(60);
+                    else if (type === 'duplicate') navigator.vibrate([50, 40, 50]);
+                    else navigator.vibrate([120, 60, 120]);
+                }
+            }
+
+            function updateSoundUI() {
+                soundLabel.textContent = soundEnabled ? 'Sound On' : 'Muted';
+                soundIcon.setAttribute('data-lucide', soundEnabled ? 'volume-2' : 'volume-x');
+                soundIcon.className = soundEnabled ? 'w-4 h-4 text-indigo-600' : 'w-4 h-4 text-slate-400';
+                lucide.createIcons();
+            }
+
+            // ==========================================
+            // UI Utilities: Toast, Modal, Escape, Copy
+            // ==========================================
+            function escapeHtml(str) {
+                const div = document.createElement('div');
+                div.textContent = str ?? '';
+                return div.innerHTML;
+            }
+
+            function formatDate(isoString) {
+                try {
+                    const d = new Date(isoString);
+                    return d.toLocaleString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                } catch {
+                    return isoString;
+                }
+            }
+
+            function showToast(message, variant = 'info') {
+                const colors = {
+                    success: 'bg-emerald-600 text-white',
+                    error: 'bg-rose-600 text-white',
+                    warning: 'bg-amber-500 text-white',
+                    info: 'bg-slate-900 text-white'
+                };
+                const el = document.createElement('div');
+                el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-sm font-medium flex items-center gap-2.5 animate-pop-in ${colors[variant] || colors.info}`;
+                el.innerHTML = `<span class="flex-1">${escapeHtml(message)}</span>`;
+                toastContainer.appendChild(el);
+                setTimeout(() => {
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateY(8px)';
+                    el.style.transition = 'all 0.2s ease';
+                    setTimeout(() => el.remove(), 220);
+                }, 2800);
+            }
+
+            function copyToClipboard(text) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast(`Copied: ${text}`, 'info');
+                } catch {
+                    showToast('Copy failed. Please copy manually.', 'error');
+                }
+                document.body.removeChild(textarea);
+            }
+
+            function openModal({ title, bodyHtml, footerButtons }) {
+                modalTitle.textContent = title;
+                modalBody.innerHTML = bodyHtml;
+                modalFooter.innerHTML = '';
+                footerButtons.forEach(btnCfg => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = btnCfg.className;
+                    btn.textContent = btnCfg.text;
+                    btn.addEventListener('click', () => btnCfg.onClick(closeModal));
+                    modalFooter.appendChild(btn);
+                });
+                modalOverlay.classList.remove('hidden');
+                lucide.createIcons();
+            }
+
+            function closeModal() {
+                modalOverlay.classList.add('hidden');
+            }
+
+            // ==========================================
+            // Mode Switching
+            // ==========================================
+            function setMode(mode) {
+                currentMode = mode;
+                if (mode === 'save') {
+                    modeSaveBtn.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-indigo-700 shadow-sm';
+                    modeCheckBtn.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900';
+                    modeDot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-500';
+                    scannerCardTitle.textContent = 'Scan & Save Mode';
+                    autoSaveWrapper.classList.remove('hidden');
+                    manualBtnLabel.textContent = 'Save Code';
+                } else {
+                    modeCheckBtn.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 bg-white text-emerald-700 shadow-sm';
+                    modeSaveBtn.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-200 text-slate-600 hover:text-slate-900';
+                    modeDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                    scannerCardTitle.textContent = 'Check / Verify Mode';
+                    autoSaveWrapper.classList.add('hidden');
+                    manualBtnLabel.textContent = 'Check Code';
+                }
+            }
+
+            // ==========================================
+            // Core Barcode Handling
+            // ==========================================
+            function handleBarcodeInput(rawCode, formatName = 'UNKNOWN') {
+                const code = (rawCode || '').trim();
+                if (!code) return;
+
+                const existing = findByCode(code);
+
+                if (currentMode === 'save') {
+                    if (existing) {
+                        playFeedback('duplicate');
+                        renderResultCard({
+                            status: 'duplicate',
+                            item: existing
+                        });
+                        showToast('Duplicate barcode detected!', 'warning');
+                    } else if (autoSaveToggle.checked) {
+                        const newItem = saveNewBarcode(code, '', formatName);
+                        playFeedback('success');
+                        renderResultCard({
+                            status: 'saved',
+                            item: newItem
+                        });
+                        showToast('Barcode saved!', 'success');
+                    } else {
+                        playFeedback('success');
+                        promptSaveWithLabel(code, formatName);
+                    }
+                } else {
+                    // Check / Verify Mode
+                    if (existing) {
+                        playFeedback('success');
+                        renderResultCard({
+                            status: 'found',
+                            item: existing
+                        });
+                    } else {
+                        playFeedback('error');
+                        renderResultCard({
+                            status: 'not_found',
+                            code,
+                            format: formatName
+                        });
+                    }
+                }
+            }
+
+            function saveNewBarcode(code, label = '', format = 'MANUAL') {
+                const newItem = {
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                    code: code.trim(),
+                    label: label.trim(),
+                    format: format || 'UNKNOWN',
+                    savedAt: new Date().toISOString()
+                };
+                savedItems.unshift(newItem);
+                persistItems();
+                renderDatabase();
+                return newItem;
+            }
+
+            function promptSaveWithLabel(code, format) {
+                openModal({
+                    title: 'Save New Barcode',
+                    bodyHtml: `
+                        <div class="space-y-3">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase">Barcode Value</p>
+                                <p class="mt-1 font-mono text-base font-bold text-slate-900 bg-slate-100 px-3 py-2 rounded-xl break-all">${escapeHtml(code)}</p>
+                            </div>
+                            <div>
+                                <label for="modalLabelInput" class="block text-xs font-semibold text-slate-600 mb-1">Optional Label / Note</label>
+                                <input id="modalLabelInput" type="text" placeholder="e.g. Milk 1L, Box #4, Ticket"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                    `,
+                    footerButtons: [
+                        {
+                            text: 'Cancel',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition',
+                            onClick: (close) => close()
+                        },
+                        {
+                            text: 'Save Barcode',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition',
+                            onClick: (close) => {
+                                const input = document.getElementById('modalLabelInput');
+                                const item = saveNewBarcode(code, input ? input.value : '', format);
+                                renderResultCard({ status: 'saved', item });
+                                showToast('Barcode saved!', 'success');
+                                close();
+                            }
+                        }
+                    ]
+                });
+                setTimeout(() => {
+                    const el = document.getElementById('modalLabelInput');
+                    if (el) el.focus();
+                }, 50);
+            }
+
+            function promptEditLabel(id) {
+                const item = savedItems.find(i => i.id === id);
+                if (!item) return;
+                openModal({
+                    title: 'Edit Label / Note',
+                    bodyHtml: `
+                        <div class="space-y-3">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-500 uppercase">Barcode</p>
+                                <p class="mt-1 font-mono text-sm font-bold text-slate-800 bg-slate-100 px-3 py-2 rounded-xl break-all">${escapeHtml(item.code)}</p>
+                            </div>
+                            <div>
+                                <label for="editLabelInput" class="block text-xs font-semibold text-slate-600 mb-1">Label / Note</label>
+                                <input id="editLabelInput" type="text" value="${escapeHtml(item.label)}" placeholder="Enter a name or note..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                    `,
+                    footerButtons: [
+                        {
+                            text: 'Cancel',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition',
+                            onClick: (close) => close()
+                        },
+                        {
+                            text: 'Update',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition',
+                            onClick: (close) => {
+                                const input = document.getElementById('editLabelInput');
+                                item.label = input ? input.value.trim() : '';
+                                persistItems();
+                                renderDatabase();
+                                showToast('Label updated', 'success');
+                                close();
+                            }
+                        }
+                    ]
+                });
+                setTimeout(() => {
+                    const el = document.getElementById('editLabelInput');
+                    if (el) el.focus();
+                }, 50);
+            }
+
+            // ==========================================
+            // Result Banner Rendering
+            // ==========================================
+            function renderResultCard(payload) {
+                resultCardContainer.classList.remove('hidden');
+
+                if (payload.status === 'found') {
+                    const item = payload.item;
+                    resultCardContainer.innerHTML = `
+                        <div class="animate-pop-in rounded-3xl border-2 border-emerald-500 bg-emerald-50 p-5 shadow-sm">
+                            <div class="flex items-start gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-600 text-white">
+                                        Already Saved
+                                    </span>
+                                    <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
+                                    ${item.label ? `<p class="text-sm font-semibold text-emerald-900 mt-0.5">${escapeHtml(item.label)}</p>` : '<p class="text-xs text-emerald-700 mt-0.5 italic">No custom label</p>'}
+                                    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-800">
+                                        <span class="flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> ${escapeHtml(formatDate(item.savedAt))}</span>
+                                        <span class="flex items-center gap-1"><i data-lucide="tag" class="w-3.5 h-3.5"></i> ${escapeHtml(item.format || 'UNKNOWN')}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else if (payload.status === 'not_found') {
+                    resultCardContainer.innerHTML = `
+                        <div class="animate-pop-in rounded-3xl border-2 border-rose-500 bg-rose-50 p-5 shadow-sm">
+                            <div class="flex items-start gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="x-circle" class="w-7 h-7"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-rose-600 text-white">
+                                        Not Found
+                                    </span>
+                                    <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(payload.code)}</p>
+                                    <p class="text-xs sm:text-sm text-rose-800 mt-1">This barcode is not in your saved database yet.</p>
+                                    <button id="quickSaveNotFoundBtn" type="button"
+                                        class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition">
+                                        <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                                        Save This Barcode Now
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('quickSaveNotFoundBtn').addEventListener('click', () => {
+                        const newItem = saveNewBarcode(payload.code, '', payload.format);
+                        playFeedback('success');
+                        renderResultCard({ status: 'saved', item: newItem });
+                        showToast('Barcode saved!', 'success');
+                    });
+                } else if (payload.status === 'duplicate') {
+                    const item = payload.item;
+                    resultCardContainer.innerHTML = `
+                        <div class="animate-pop-in rounded-3xl border-2 border-amber-400 bg-amber-50 p-5 shadow-sm">
+                            <div class="flex items-start gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="copy-check" class="w-7 h-7"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-600 text-white">
+                                        Duplicate — Already Saved
+                                    </span>
+                                    <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
+                                    ${item.label ? `<p class="text-sm font-semibold text-amber-900 mt-0.5">${escapeHtml(item.label)}</p>` : ''}
+                                    <p class="mt-2 text-xs text-amber-800 flex items-center gap-1">
+                                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                                        Originally saved on ${escapeHtml(formatDate(item.savedAt))}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else if (payload.status === 'saved') {
+                    const item = payload.item;
+                    resultCardContainer.innerHTML = `
+                        <div class="animate-pop-in rounded-3xl border-2 border-indigo-500 bg-indigo-50 p-5 shadow-sm">
+                            <div class="flex items-start gap-3.5">
+                                <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                    <i data-lucide="bookmark-check" class="w-7 h-7"></i>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
+                                        Saved to Vault
+                                    </span>
+                                    <p class="mt-2 font-mono text-lg sm:text-xl font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
+                                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                                        <button id="addLabelResultBtn" type="button"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                            ${item.label ? 'Edit Label' : 'Add Label / Note'}
+                                        </button>
+                                        <span class="text-xs text-indigo-800">${escapeHtml(formatDate(item.savedAt))}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('addLabelResultBtn').addEventListener('click', () => {
+                        promptEditLabel(item.id);
+                    });
+                }
+
+                lucide.createIcons();
+            }
+
+            // ==========================================
+            // Database List Rendering
+            // ==========================================
+            function renderDatabase() {
+                const count = savedItems.length;
+                totalSavedBadge.textContent = count;
+                dbCountPill.textContent = count;
+
+                const query = searchInput.value.trim().toLowerCase();
+                const filtered = query
+                    ? savedItems.filter(item =>
+                        item.code.toLowerCase().includes(query) ||
+                        (item.label && item.label.toLowerCase().includes(query)) ||
+                        (item.format && item.format.toLowerCase().includes(query))
+                    )
+                    : savedItems;
+
+                if (filtered.length === 0) {
+                    barcodeList.innerHTML = `
+                        <div class="py-12 px-4 text-center flex flex-col items-center justify-center">
+                            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                                <i data-lucide="${query ? 'search-x' : 'inbox'}" class="w-7 h-7"></i>
+                            </div>
+                            <p class="font-semibold text-slate-700 text-sm">${query ? 'No matching barcodes' : 'Your vault is empty'}</p>
+                            <p class="text-xs text-slate-500 mt-1 max-w-[240px]">
+                                ${query ? 'Try a different search term.' : 'Scan a barcode or enter one manually to start building your list.'}
+                            </p>
+                        </div>
+                    `;
+                    lucide.createIcons();
+                    return;
+                }
+
+                barcodeList.innerHTML = filtered.map(item => `
+                    <article class="group p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm transition flex flex-col gap-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <p class="font-mono text-sm font-bold text-slate-900 break-all">${escapeHtml(item.code)}</p>
+                                ${item.label
+                                    ? `<p class="text-xs font-medium text-indigo-700 mt-0.5 break-words">${escapeHtml(item.label)}</p>`
+                                    : `<p class="text-[11px] text-slate-400 mt-0.5 italic">Unlabeled</p>`
+                                }
+                            </div>
+                            <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-slate-100 text-slate-600">
+                                ${escapeHtml(item.format || 'CODE')}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                            <span class="text-[11px] text-slate-500">${escapeHtml(formatDate(item.savedAt))}</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" data-action="edit" data-id="${item.id}" title="Edit label"
+                                    class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" data-action="copy" data-code="${escapeHtml(item.code)}" title="Copy barcode"
+                                    class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button type="button" data-action="delete" data-id="${item.id}" title="Delete"
+                                    class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+
+                lucide.createIcons();
+            }
+
+            // ==========================================
+            // Camera Scanner Controls (html5-qrcode)
+            // ==========================================
+            async function populateCameras() {
+                try {
+                    const devices = await Html5Qrcode.getCameras();
+                    if (devices && devices.length > 0) {
+                        cameraSelect.innerHTML = devices.map((cam, idx) =>
+                            `<option value="${escapeHtml(cam.id)}">${escapeHtml(cam.label || `Camera ${idx + 1}`)}</option>`
+                        ).join('');
+                        if (devices.length > 1) {
+                            cameraSelectWrapper.classList.remove('hidden');
+                            // Prefer back camera if label suggests it
+                            const backCam = devices.find(d => /back|rear|environment/i.test(d.label));
+                            if (backCam) cameraSelect.value = backCam.id;
+                        }
+                        return devices;
+                    }
+                } catch (err) {
+                    console.warn('Could not enumerate cameras:', err);
+                }
+                return [];
+            }
+
+            async function startScanner() {
+                cameraErrorBanner.classList.add('hidden');
+                if (typeof Html5Qrcode === 'undefined') {
+                    cameraErrorText.textContent = 'Scanner library failed to load. Please check your internet connection or use manual entry.';
+                    cameraErrorBanner.classList.remove('hidden');
+                    return;
+                }
+
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode('reader');
+                }
+
+                startCamBtn.disabled = true;
+                try {
+                    if (cameraSelect.options.length === 0) {
+                        await populateCameras();
+                    }
+
+                    const config = {
+                        fps: 10,
+                        qrbox: (viewfinderWidth, viewfinderHeight) => {
+                            const w = Math.floor(viewfinderWidth * 0.78);
+                            const h = Math.floor(viewfinderHeight * 0.58);
+                            return { width: Math.max(180, w), height: Math.max(120, h) };
+                        },
+                        formatsToSupport: [
+                            Html5QrcodeSupportedFormats.QR_CODE,
+                            Html5QrcodeSupportedFormats.EAN_13,
+                            Html5QrcodeSupportedFormats.EAN_8,
+                            Html5QrcodeSupportedFormats.UPC_A,
+                            Html5QrcodeSupportedFormats.UPC_E,
+                            Html5QrcodeSupportedFormats.CODE_128,
+                            Html5QrcodeSupportedFormats.CODE_39,
+                            Html5QrcodeSupportedFormats.CODE_93,
+                            Html5QrcodeSupportedFormats.CODABAR,
+                            Html5QrcodeSupportedFormats.ITF
+                        ]
+                    };
+
+                    const cameraSource = cameraSelect.value ? { deviceId: { exact: cameraSelect.value } } : { facingMode: 'environment' };
+
+                    await html5QrCode.start(
+                        cameraSource,
+                        config,
+                        (decodedText, decodedResult) => {
+                            const now = Date.now();
+                            // Cooldown to prevent rapid repeat scans of the same code
+                            if (decodedText === lastScanCode && now - lastScanTime < 2200) {
+                                return;
+                            }
+                            lastScanCode = decodedText;
+                            lastScanTime = now;
+
+                            const formatName = decodedResult?.result?.format?.formatName || 'BARCODE';
+                            handleBarcodeInput(decodedText, formatName);
+                        },
+                        () => {
+                            // Ignore per-frame scan misses
+                        }
+                    );
+
+                    isScanning = true;
+                    cameraPlaceholder.classList.add('hidden');
+                    scannerOverlay.classList.remove('hidden');
+                    stopCamBtn.disabled = false;
+                } catch (err) {
+                    console.error('Camera start error:', err);
+                    cameraErrorText.textContent = 'Could not access the camera. Make sure camera permissions are allowed in your browser, or use the manual entry field below.';
+                    cameraErrorBanner.classList.remove('hidden');
+                    startCamBtn.disabled = false;
+                    stopCamBtn.disabled = true;
+                }
+            }
+
+            async function stopScanner() {
+                if (!html5QrCode || !isScanning) return;
+                try {
+                    await html5QrCode.stop();
+                } catch (err) {
+                    console.warn('Stop error:', err);
+                }
+                isScanning = false;
+                cameraPlaceholder.classList.remove('hidden');
+                scannerOverlay.classList.add('hidden');
+                startCamBtn.disabled = false;
+                stopCamBtn.disabled = true;
+            }
+
+            // ==========================================
+            // Photo / Image File Scanning (html5-qrcode)
+            // ==========================================
+            let fileScannerInstance = null;
+
+            async function handleImageFileSelected(event) {
+                const input = event.target;
+                const file = input.files && input.files[0];
+                // Reset value so the same image can be selected again later
+                input.value = '';
+                if (!file) return;
+
+                imageDecodeError.classList.add('hidden');
+                imageDecodeLoading.classList.remove('hidden');
+                takePhotoBtn.disabled = true;
+                uploadImageBtn.disabled = true;
+
+                try {
+                    if (typeof Html5Qrcode === 'undefined') {
+                        throw new Error('Scanner library failed to load. Please check your internet connection.');
+                    }
+
+                    // Use a dedicated offscreen instance so it works even if live camera is running or blocked
+                    if (!fileScannerInstance) {
+                        fileScannerInstance = new Html5Qrcode('fileScanReader');
+                    }
+
+                    let decodedText = '';
+                    let formatName = 'IMAGE';
+
+                    if (typeof fileScannerInstance.scanFileV2 === 'function') {
+                        const result = await fileScannerInstance.scanFileV2(file, false);
+                        decodedText = result?.decodedText || '';
+                        formatName = result?.result?.format?.formatName || 'IMAGE';
+                    } else {
+                        decodedText = await fileScannerInstance.scanFile(file, false);
+                    }
+
+                    if (!decodedText) {
+                        throw new Error('No barcode found');
+                    }
+
+                    handleBarcodeInput(decodedText, formatName);
+                } catch (err) {
+                    console.warn('Image barcode scan failed:', err);
+                    playFeedback('error');
+                    imageDecodeErrorText.textContent =
+                        'Try zooming in on the barcode, improving lighting, avoiding glare, or cropping the screenshot closer to the code.';
+                    imageDecodeError.classList.remove('hidden');
+                    showToast('No barcode detected in image.', 'warning');
+                } finally {
+                    imageDecodeLoading.classList.add('hidden');
+                    takePhotoBtn.disabled = false;
+                    uploadImageBtn.disabled = false;
+                }
+            }
+
+            // ==========================================
+            // Export CSV
+            // ==========================================
+            function exportCsv() {
+                if (savedItems.length === 0) {
+                    showToast('No saved barcodes to export.', 'warning');
+                    return;
+                }
+                const header = ['Barcode', 'Label', 'Format', 'Saved At'];
+                const rows = savedItems.map(i => [
+                    `"${String(i.code).replace(/"/g, '""')}"`,
+                    `"${String(i.label || '').replace(/"/g, '""')}"`,
+                    `"${String(i.format || '').replace(/"/g, '""')}"`,
+                    `"${String(i.savedAt).replace(/"/g, '""')}"`
+                ].join(','));
+
+                const csv = [header.join(','), ...rows].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `barcode-vault-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('CSV exported!', 'success');
+            }
+
+            // ==========================================
+            // Event Listeners
+            // ==========================================
+            modeSaveBtn.addEventListener('click', () => setMode('save'));
+            modeCheckBtn.addEventListener('click', () => setMode('check'));
+
+            startCamBtn.addEventListener('click', startScanner);
+            stopCamBtn.addEventListener('click', stopScanner);
+
+            // NEW: Photo / Image Scanner Event Listeners
+            takePhotoBtn.addEventListener('click', () => photoCaptureInput.click());
+            uploadImageBtn.addEventListener('click', () => imageUploadInput.click());
+            photoCaptureInput.addEventListener('change', handleImageFileSelected);
+            imageUploadInput.addEventListener('change', handleImageFileSelected);
+            dismissImageErrorBtn.addEventListener('click', () => imageDecodeError.classList.add('hidden'));
+
+            cameraSelect.addEventListener('change', async () => {
+                if (isScanning) {
+                    await stopScanner();
+                    await startScanner();
+                }
+            });
+
+            manualForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = manualInput.value.trim();
+                if (!val) return;
+                handleBarcodeInput(val, 'MANUAL');
+                manualInput.value = '';
+            });
+
+            searchInput.addEventListener('input', renderDatabase);
+
+            barcodeList.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+                const action = btn.dataset.action;
+                if (action === 'copy') {
+                    copyToClipboard(btn.dataset.code);
+                } else if (action === 'edit') {
+                    promptEditLabel(btn.dataset.id);
+                } else if (action === 'delete') {
+                    const id = btn.dataset.id;
+                    savedItems = savedItems.filter(i => i.id !== id);
+                    persistItems();
+                    renderDatabase();
+                    showToast('Barcode removed', 'info');
+                }
+            });
+
+            exportCsvBtn.addEventListener('click', exportCsv);
+
+            clearAllBtn.addEventListener('click', () => {
+                if (savedItems.length === 0) {
+                    showToast('Database is already empty.', 'info');
+                    return;
+                }
+                openModal({
+                    title: 'Clear All Saved Barcodes?',
+                    bodyHtml: `<p class="text-sm text-slate-600">This will permanently delete all <strong>${savedItems.length}</strong> saved barcodes from your browser storage. Consider exporting a CSV backup first.</p>`,
+                    footerButtons: [
+                        {
+                            text: 'Cancel',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition',
+                            onClick: (close) => close()
+                        },
+                        {
+                            text: 'Delete All',
+                            className: 'px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 transition',
+                            onClick: (close) => {
+                                savedItems = [];
+                                persistItems();
+                                renderDatabase();
+                                resultCardContainer.classList.add('hidden');
+                                showToast('All barcodes cleared', 'success');
+                                close();
+                            }
+                        }
+                    ]
+                });
+            });
+
+            soundToggleBtn.addEventListener('click', () => {
+                soundEnabled = !soundEnabled;
+                localStorage.setItem(SOUND_KEY, String(soundEnabled));
+                updateSoundUI();
+            });
+
+            jumpToDbBtn.addEventListener('click', () => {
+                document.getElementById('databaseSection').scrollIntoView({ behavior: 'smooth' });
+            });
+
+            modalCloseBtn.addEventListener('click', closeModal);
+            modalOverlay.addEventListener('click', (e) => {
+                if (e.target === modalOverlay) closeModal();
+            });
+
+            // Initialize UI
+            updateSoundUI();
+            renderDatabase();
+            lucide.createIcons();
+
+            // ==========================================
+            // PWA Install Prompt & Service Worker
+            // ==========================================
+            let deferredInstallPrompt = null;
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                // Prevent the default mini-infobar so we can show our custom Install App button
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                installAppBtn.classList.remove('hidden');
+                installAppBtn.classList.add('flex');
+                lucide.createIcons();
+            });
+
+            installAppBtn.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                try {
+                    const { outcome } = await deferredInstallPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        showToast('Installing Barcode Vault...', 'success');
+                    }
+                } catch (err) {
+                    console.warn('Install prompt error:', err);
+                } finally {
+                    deferredInstallPrompt = null;
+                    installAppBtn.classList.add('hidden');
+                    installAppBtn.classList.remove('flex');
+                }
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                installAppBtn.classList.add('hidden');
+                installAppBtn.classList.remove('flex');
+                showToast('Barcode Vault installed!', 'success');
+            });
+
+            // Register Service Worker gracefully when hosted over HTTPS / localhost
+            window.addEventListener('load', () => {
+                try {
+                    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                        navigator.serviceWorker.register('./sw.js').catch((err) => {
+                            console.warn('Service Worker registration skipped:', err);
+                        });
+                    }
+                } catch (err) {
+                    console.warn('Service Worker not supported in this context:', err);
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
