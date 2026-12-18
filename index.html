@@ -198,6 +198,11 @@
                                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                                     Scanning Active
                                 </div>
+                                <!-- Zoom Indicator Badge -->
+                                <div id="zoomBadge" class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-black/60 text-white backdrop-blur-sm flex items-center gap-1">
+                                    <i data-lucide="zoom-in" class="w-3 h-3 text-indigo-300"></i>
+                                    <span id="zoomBadgeText">2x</span>
+                                </div>
                             </div>
                         </div>
 
@@ -221,6 +226,12 @@
                                 class="flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold text-sm transition">
                                 <i data-lucide="square" class="w-4 h-4"></i>
                                 Stop Camera
+                            </button>
+                            <!-- Quick Zoom Toggle (1x / 2x / 3x) -->
+                            <button id="zoomToggleBtn" type="button" disabled title="Switch camera zoom level"
+                                class="flex items-center justify-center gap-1.5 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold text-sm transition">
+                                <i data-lucide="zoom-in" class="w-4 h-4 text-indigo-600"></i>
+                                <span id="zoomToggleLabel">2x</span>
                             </button>
                             <!-- Camera Selector -->
                             <div id="cameraSelectWrapper" class="w-full sm:w-auto sm:min-w-[180px] hidden">
@@ -389,6 +400,9 @@
             let lastScanCode = null;
             let lastScanTime = 0;
             let audioCtx = null;
+            let currentZoomLevel = 2; // Default auto-zoom target
+            const ZOOM_LEVELS = [1, 2, 3];
+            let activeVideoTrack = null;
 
             // DOM Elements
             const modeSaveBtn = document.getElementById('modeSaveBtn');
@@ -403,6 +417,9 @@
 
             const startCamBtn = document.getElementById('startCamBtn');
             const stopCamBtn = document.getElementById('stopCamBtn');
+            const zoomToggleBtn = document.getElementById('zoomToggleBtn');
+            const zoomToggleLabel = document.getElementById('zoomToggleLabel');
+            const zoomBadgeText = document.getElementById('zoomBadgeText');
             const cameraSelectWrapper = document.getElementById('cameraSelectWrapper');
             const cameraSelect = document.getElementById('cameraSelect');
             const cameraPlaceholder = document.getElementById('cameraPlaceholder');
@@ -958,6 +975,64 @@
             // ==========================================
             // Camera Scanner Controls (html5-qrcode)
             // ==========================================
+            function updateZoomUI(level) {
+                const label = `${Number.isInteger(level) ? level : level.toFixed(1)}x`;
+                if (zoomToggleLabel) zoomToggleLabel.textContent = label;
+                if (zoomBadgeText) zoomBadgeText.textContent = label;
+            }
+
+            async function applyCameraZoom(targetZoom = 2) {
+                const videoEl = document.querySelector('#reader video');
+                const streamTrack = videoEl?.srcObject?.getVideoTracks?.()?.[0] || null;
+                activeVideoTrack = streamTrack;
+
+                let appliedZoom = targetZoom;
+
+                // Try native hardware/optical zoom constraint first
+                if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === 'function') {
+                    try {
+                        const capabilities = activeVideoTrack.getCapabilities();
+                        if (capabilities && capabilities.zoom) {
+                            const min = capabilities.zoom.min ?? 1;
+                            const max = capabilities.zoom.max ?? 1;
+                            appliedZoom = Math.min(Math.max(targetZoom, min), max);
+                            await activeVideoTrack.applyConstraints({
+                                advanced: [{ zoom: appliedZoom }]
+                            });
+                            // Clear any CSS fallback transform if native zoom succeeded
+                            if (videoEl) {
+                                videoEl.style.transform = '';
+                                videoEl.style.transformOrigin = '';
+                            }
+                            currentZoomLevel = appliedZoom;
+                            updateZoomUI(appliedZoom);
+                            return;
+                        }
+                    } catch (err) {
+                        console.warn('Native camera zoom not applied, falling back to CSS scale:', err);
+                    }
+                }
+
+                // Graceful CSS scale fallback when native zoom is unsupported
+                if (videoEl) {
+                    videoEl.style.transformOrigin = 'center center';
+                    videoEl.style.transform = targetZoom > 1 ? `scale(${targetZoom})` : '';
+                }
+                currentZoomLevel = targetZoom;
+                updateZoomUI(targetZoom);
+            }
+
+            function resetZoomState() {
+                const videoEl = document.querySelector('#reader video');
+                if (videoEl) {
+                    videoEl.style.transform = '';
+                    videoEl.style.transformOrigin = '';
+                }
+                activeVideoTrack = null;
+                currentZoomLevel = 2;
+                updateZoomUI(currentZoomLevel);
+            }
+
             async function populateCameras() {
                 try {
                     const devices = await Html5Qrcode.getCameras();
@@ -1044,12 +1119,21 @@
                     cameraPlaceholder.classList.add('hidden');
                     scannerOverlay.classList.remove('hidden');
                     stopCamBtn.disabled = false;
+                    zoomToggleBtn.disabled = false;
+
+                    // Automatically apply 2x zoom after the video stream starts
+                    setTimeout(() => {
+                        if (isScanning) {
+                            applyCameraZoom(2);
+                        }
+                    }, 150);
                 } catch (err) {
                     console.error('Camera start error:', err);
                     cameraErrorText.textContent = 'Could not access the camera. Make sure camera permissions are allowed in your browser, or use the manual entry field below.';
                     cameraErrorBanner.classList.remove('hidden');
                     startCamBtn.disabled = false;
                     stopCamBtn.disabled = true;
+                    zoomToggleBtn.disabled = true;
                 }
             }
 
@@ -1061,10 +1145,12 @@
                     console.warn('Stop error:', err);
                 }
                 isScanning = false;
+                resetZoomState();
                 cameraPlaceholder.classList.remove('hidden');
                 scannerOverlay.classList.add('hidden');
                 startCamBtn.disabled = false;
                 stopCamBtn.disabled = true;
+                zoomToggleBtn.disabled = true;
             }
 
             // ==========================================
@@ -1161,6 +1247,12 @@
 
             startCamBtn.addEventListener('click', startScanner);
             stopCamBtn.addEventListener('click', stopScanner);
+            zoomToggleBtn.addEventListener('click', () => {
+                if (!isScanning) return;
+                const currentIdx = ZOOM_LEVELS.findIndex(z => Math.abs(z - currentZoomLevel) < 0.25);
+                const nextZoom = ZOOM_LEVELS[(currentIdx + 1) % ZOOM_LEVELS.length];
+                applyCameraZoom(nextZoom);
+            });
 
             // NEW: Photo / Image Scanner Event Listeners
             takePhotoBtn.addEventListener('click', () => photoCaptureInput.click());
